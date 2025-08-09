@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <script type="module" src="/@vite/client"></script>
+
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>登录 - 卷闸门控制</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Roboto+Mono&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Roboto Mono', monospace;
+      background: linear-gradient(135deg, #2C3E50, #4CA1AF);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: #df0e0e;
+    }
+    .login-card {
+      position: relative;
+      z-index: 1000;
+      background: rgba(255, 255, 255, 0.95);
+      padding: 20px 30px;
+      border-radius: 15px;
+      box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+      width: 80%;
+      max-width: 320px;
+      text-align: center;
+      overflow: hidden;
+      animation: scaleUp 0.5s ease-out;
+    }
+    @keyframes scaleUp {
+      from { transform: scale(0.8); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    #loginContainer h2 {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 1.4em;
+      margin-bottom: 20px;
+      color: #2C3E50;
+    }
+    #loginContainer input,
+    #loginContainer button {
+      width: 80%;
+      display: block;
+      margin: 0 auto 15px auto;
+    }
+    #loginContainer input {
+      padding: 10px;
+      border: none;
+      border-radius: 5px;
+      outline: none;
+      font-size: 1em;
+      transition: box-shadow 0.3s;
+    }
+    #loginContainer input:focus {
+      box-shadow: 0 0 10px #0ff;
+    }
+    #loginContainer button {
+      padding: 10px 20px;
+      background: linear-gradient(45deg, #0ff, #00f);
+      border: none;
+      color: #fff;
+      
+      font-size: 1em;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+    #loginContainer button:hover {
+      background: linear-gradient(45deg, #00f, #0ff);
+    }
+    .login-img {
+      width: 100%;
+      display: block;
+      border-top-left-radius: 15px;
+      border-top-right-radius: 15px;
+      transform: translateY(100%);
+      opacity: 0;
+      animation: shutterRollUp 2s ease forwards;
+    }
+    @keyframes shutterRollUp {
+      0% {
+        transform: translateY(100%);
+        opacity: 0;
+      }
+      100% {
+        transform: translateY(0);
+        opacity: 0.5;
+      }
+    }
+    .login-info {
+      font-size: 0.9em;
+      color: #2274c5;
+      margin-top: 10px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="loginContainer" class="login-card">
+    <img class="login-img" src="/123.gif" alt="卷闸门图片" />
+    <h2>西朗站卷闸门远程控制</h2>
+    <input type="password" id="passwordInput" placeholder="请输入动态密码" autofocus />
+    <button id="loginButton">登录</button>
+    <p class="login-info">车服一部 维修一分部</p>
+    <p id="errorMsg" style="color: red;"></p>
+  </div>
+
+  <script>
+    document.getElementById("loginButton").addEventListener("click", function () {
+      const inputOtp = document.getElementById("passwordInput").value.trim();
+      const errorMsg = document.getElementById("errorMsg");
+      errorMsg.textContent = ""; // 清空旧错误
+
+      fetch("http://175.178.174.223:18800/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ otp: inputOtp })
+      })
+      .then(res => {
+        if (!res.ok) throw new Error("网络响应失败");
+        return res.json();
+      })
+      .then(data => {
+        console.log("服务器返回：", data);
+        if (data.success) {
+          // ✅ 设置登录状态
+          const now = Date.now();
+          localStorage.setItem("isLoggedIn", "true");
+          localStorage.setItem("loginTime", now.toString());
+
+          // ✅ 登录成功跳转
+          window.location.href = "video.html";
+        } else {
+          errorMsg.textContent = data.message || "密码错误，请重试！";
+        }
+      })
+      .catch(err => {
+        console.error("请求失败:", err);
+        errorMsg.textContent = "无法连接服务器，请稍后重试。";
+      });
+    });
+
+    // 按 Enter 也能提交
+    document.getElementById("passwordInput").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        document.getElementById("loginButton").click();
+      }
+    });
+  </script>
+</body>
+</html>

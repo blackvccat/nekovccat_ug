@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卷闸门控制示例</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: #eee;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .phone-frame {
+      position: relative;
+      width: 90%;
+      max-width: 375px;
+      aspect-ratio: 375 / 812;
+      background-color: #fff;
+      border-radius: 40px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      overflow: hidden;
+    }
+
+    .phone-notch {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 56%;
+      aspect-ratio: 210 / 30;
+      background-color: #000;
+      border-bottom-left-radius: 15px;
+      border-bottom-right-radius: 15px;
+      z-index: 10;
+    }
+
+    .content {
+      position: absolute;
+      top: 60px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 20px;
+      text-align: center;
+    }
+
+    #countdown {
+      font-size: 0.9em;
+      color: #2C3E50;
+      margin-bottom: 8px;
+    }
+
+    .content h1 {
+      font-size: 1.5em;
+      color: #333;
+      margin-bottom: 10px;
+    }
+
+    .permission-status {
+      margin-bottom: 20px;
+      font-size: 0.9em;
+      color: #666;
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: center;
+      gap: 50px;
+    }
+
+    .permission-status span {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #e53e3e;
+    }
+
+    .door-status span {
+      margin: 0 4px;
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background-color: #e53e3e;
+    }
+
+    .video-toggle {
+      margin-bottom: 20px;
+      font-size: 14px;
+      padding: 8px 16px;
+      border: none;
+      background-color: #4CA1AF;
+      color: #fff;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    .video-toggle:hover {
+      background-color: #3b8c94;
+    }
+
+    .video-container {
+      width: 300px;
+      height: 200px;
+      margin: 0 auto 20px;
+      overflow: hidden;
+      border: 1px solid #666;
+      border-radius: 5px;
+      display: none;
+    }
+
+    .video-container iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: center;
+      gap: 30px;
+      transition: opacity 0.3s ease;
+    }
+
+    .button-wrap {
+      text-align: center;
+    }
+
+    .circle-button {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      border: 4px solid #ccc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-size: 24px;
+      font-weight: bold;
+      color: #333;
+      transition: 0.2s ease;
+      user-select: none;
+      cursor: pointer;
+    }
+
+    .circle-button.red {
+      border-color: #e53e3e;
+      color: #e53e3e;
+    }
+
+    .circle-button.green {
+      border-color: #38a169;
+      color: #38a169;
+    }
+
+    .button-label {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <div class="phone-notch"></div>
+    <div class="content">
+      <!-- 倒计时 -->
+      <div id="countdown">操作剩余时间：--:--</div>
+
+      <h1>卷闸门控制</h1>
+
+      <div class="permission-status">
+        <div>控制权限: <span id="permissionIndicator"></span></div>
+        <div class="door-status">门控制状态: <span id="doorStatusIndicator"></span></div>
+      </div>
+
+      <button id="videoToggleButton" class="video-toggle">显示视频</button>
+
+      <div class="video-container" id="videoContainer">
+        <iframe id="iframe1" src=""></iframe>
+      </div>
+
+      <div class="buttons" id="buttonContainer">
+        <div class="button-wrap">
+          <button class="circle-button red" id="btnUp"></button>
+          <div class="button-label">上升</div>
+        </div>
+        <div class="button-wrap">
+          <button class="circle-button green" id="btnStop">■</button>
+          <div class="button-label">停止</div>
+        </div>
+        <div class="button-wrap">
+          <button class="circle-button red" id="btnDown"></button>
+          <div class="button-label">下降</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 页面加载后执行所有逻辑
+    document.addEventListener("DOMContentLoaded", () => {
+      const isLoggedIn = localStorage.getItem("isLoggedIn");
+      const loginTime = localStorage.getItem("loginTime");
+      const FIVE_MINUTES = 5 * 60 * 1000;
+
+      // 登录校验
+      if (isLoggedIn !== "true" || !loginTime || Date.now() - parseInt(loginTime) > FIVE_MINUTES) {
+        alert("登录已过期，请重新登录。");
+        window.location.href = "index.html";
+        return;
+      }
+
+      // 倒计时逻辑
+      const endTime = parseInt(loginTime) + FIVE_MINUTES;
+      const countdownDiv = document.getElementById("countdown");
+
+      function updateCountdown() {
+        const now = Date.now();
+        const remaining = endTime - now;
+
+        if (remaining <= 0) {
+          localStorage.removeItem("isLoggedIn");
+          localStorage.removeItem("loginTime");
+          alert("登录已超时，将返回登录页。");
+          window.location.href = "index.html";
+        } else {
+          const minutes = Math.floor(remaining / 60000);
+          const seconds = Math.floor((remaining % 60000) / 1000);
+          countdownDiv.textContent = `操作剩余时间：${minutes}分${seconds.toString().padStart(2, '0')}秒`;
+        }
+      }
+
+      updateCountdown();
+      setInterval(updateCountdown, 1000);
+
+      // 控件绑定
+      const btnUp = document.getElementById('btnUp');
+      const btnStop = document.getElementById('btnStop');
+      const btnDown = document.getElementById('btnDown');
+      const permissionIndicator = document.getElementById('permissionIndicator');
+      const doorStatusIndicator = document.getElementById('doorStatusIndicator');
+      const buttonContainer = document.getElementById('buttonContainer');
+      const videoToggleButton = document.getElementById("videoToggleButton");
+      const videoContainer = document.getElementById("videoContainer");
+      const iframe1 = document.getElementById("iframe1");
+
+      // 视频按钮
+      let videoVisible = false;
+      videoToggleButton.addEventListener("click", () => {
+        videoVisible = !videoVisible;
+        if (videoVisible) {
+          videoContainer.style.display = "block";
+          videoToggleButton.textContent = "关闭视频";
+
+          fetch("http://175.178.174.223:18800/videoUrl3")
+            .then(res => res.json())
+            .then(data => {
+              if (data.videoUrl3) {
+                iframe1.src = data.videoUrl3;
+              }
+            });
+        } else {
+          videoContainer.style.display = "none";
+          videoToggleButton.textContent = "显示视频";
+          iframe1.src = "";
+        }
+      });
+
+      // 控制按钮
+      const endpoint = "http://175.178.174.223:18800/doorcontrol";
+      btnUp.addEventListener('click', () => {
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain" },
+          body: "开输出2"
+        });
+      });
+      btnDown.addEventListener('click', () => {
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain" },
+          body: "开输出3"
+        });
+      });
+      btnStop.addEventListener('click', () => {
+        fetch(endpoint, {
+          method: 'POST',
+          headers: { "Content-Type": "text/plain" },
+          body: "开输出4"
+        });
+      });
+
+      // 权限控制
+      function checkPermission() {
+        fetch("http://175.178.174.223:18800/getPermission")
+          .then(res => res.json())
+          .then(data => {
+            const hasPermission = Number(data.permission) === 1;
+            permissionIndicator.style.backgroundColor = hasPermission ? "#38a169" : "#e53e3e";
+            btnUp.disabled = !hasPermission;
+            btnDown.disabled = !hasPermission;
+            btnStop.disabled = !hasPermission;
+            buttonContainer.style.opacity = hasPermission ? "1" : "0.5";
+          });
+      }
+      checkPermission();
+      setInterval(checkPermission, 2000);
+
+      // 门状态检测
+      function checkDoorStatus() {
+        fetch("http://175.178.174.223:18800/getDoor")
+          .then(res => res.json())
+          .then(data => {
+            if (data.getDoor === 1) {
+              doorStatusIndicator.style.backgroundColor = "#38a169";
+            } else if (data.getDoor === 0) {
+              doorStatusIndicator.style.backgroundColor = "#e53e3e";
+            } else {
+              doorStatusIndicator.style.backgroundColor = "#666";
+            }
+          });
+      }
+      checkDoorStatus();
+      setInterval(checkDoorStatus, 2000);
+    });
+  </script>
+</body>
+</html>
